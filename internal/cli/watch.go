@@ -19,7 +19,7 @@ const watchPageSize = 100
 // watch streams a room's messages until interrupted or the room is deleted.
 func (c *command) watch() *Error {
 	if !c.o.ReadOnly {
-		return notImplemented("interactive watch")
+		return c.interactive()
 	}
 	if e := checkRoomID(c.o.Room); e != nil {
 		return e
@@ -56,7 +56,7 @@ func (c *command) watch() *Error {
 		msgs, more, err := s.MessagesAfter(c.ctx, c.o.Room, cursor, watchPageSize)
 		switch {
 		case errors.Is(err, store.ErrRoomNotFound):
-			return &Error{Code: ExitRoomNotFound, Kind: KindRoomNotFound, Msg: "room deleted: " + c.o.Room}
+			return roomDeleted(c.o.Room)
 		case errors.Is(err, store.ErrUnavailable):
 			// Another process holds the lock for longer than the busy
 			// timeout. Try again on the next tick rather than give up.

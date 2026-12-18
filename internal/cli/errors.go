@@ -21,7 +21,6 @@ const (
 	KindInvalidArgument = "invalid_argument"
 	KindRoomNotFound    = "room_not_found"
 	KindInterrupted     = "interrupted"
-	KindNotImplemented  = "not_implemented"
 )
 
 // Error is a failure that maps to a process exit code.

@@ -29,6 +29,14 @@ func main() {
 			}
 			return w
 		},
+		MakeRaw: func() (func(), error) {
+			fd := int(os.Stdin.Fd())
+			old, err := term.MakeRaw(fd)
+			if err != nil {
+				return nil, err
+			}
+			return func() { term.Restore(fd, old) }, nil
+		},
 	})
 	stop()
 	os.Exit(code)

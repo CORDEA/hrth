@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync"
+	"sync/atomic"
 
 	"github.com/hrth-app/hrth/internal/chat"
 	"github.com/hrth-app/hrth/internal/render"
@@ -19,6 +21,13 @@ type command struct {
 	o     *Options
 	env   Env
 	style render.Style
+
+	// liveWidth tracks the terminal width during an interactive session,
+	// where a resize can happen while messages are being rendered.
+	liveWidth atomic.Int64
+	// outMu orders interactive output: incoming messages, notices and the
+	// erasing of a submitted line.
+	outMu sync.Mutex
 }
 
 func (c *command) openStore() (*store.Store, *Error) {

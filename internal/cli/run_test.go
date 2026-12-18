@@ -89,10 +89,3 @@ func TestWantsJSON(t *testing.T) {
 		t.Error("want false for --json after --")
 	}
 }
-
-func TestRunNotImplemented(t *testing.T) {
-	code, _, errOut := run("--room", "8f2a9c31d4e7", "--name", "n", "--watch")
-	if code != ExitRuntime || !strings.Contains(errOut, "not implemented") {
-		t.Errorf("code=%d stderr=%q", code, errOut)
-	}
-}

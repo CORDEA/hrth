@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"strings"
 	"sync"
 	"testing"
@@ -39,11 +40,17 @@ type watchSession struct {
 
 func (h *harness) startWatch(t *testing.T, args ...string) *watchSession {
 	t.Helper()
+	return h.startWatchInput(t, strings.NewReader(""), args...)
+}
+
+func (h *harness) startWatchInput(t *testing.T, stdin io.Reader, args ...string) *watchSession {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	ws := &watchSession{out: &syncBuffer{}, err: &syncBuffer{}, cancel: cancel, done: make(chan int, 1)}
 	env := Env{
-		Stdin: strings.NewReader(""), Stdout: ws.out, Stderr: ws.err,
+		Stdin: stdin, Stdout: ws.out, Stderr: ws.err,
 		Getenv:    func(k string) string { return h.env[k] },
+		StdinTTY:  h.stdinTTY,
 		StdoutTTY: h.stdoutTTY,
 		Width:     func() int { return h.width },
 		Loc:       time.UTC,

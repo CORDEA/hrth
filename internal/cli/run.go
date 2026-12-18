@@ -22,6 +22,10 @@ type Env struct {
 	StdoutTTY bool
 	Width     func() int     // stdout terminal width; 0 when unknown
 	Loc       *time.Location // display time zone; nil means local time
+
+	// MakeRaw puts the terminal into raw mode for interactive input and
+	// returns a function that restores it. Nil leaves the mode unchanged.
+	MakeRaw func() (restore func(), err error)
 }
 
 // Run executes the command line args (without the program name) and returns
@@ -35,12 +39,12 @@ func Run(ctx context.Context, args []string, env Env) int {
 	if err != nil {
 		jsonOut := wantsJSON(args)
 		if ctx.Err() != nil {
-			// Ctrl+C is the normal way to leave a watch session and the
-			// shell already shows it, so text mode prints nothing.
 			err = &Error{Code: ExitInterrupted, Kind: KindInterrupted, Msg: "interrupted"}
-			if !jsonOut {
-				return err.Code
-			}
+		}
+		// Ctrl+C is the normal way to leave a watch session and the shell
+		// already shows it, so text mode prints nothing.
+		if err.Kind == KindInterrupted && !jsonOut {
+			return err.Code
 		}
 		writeError(env.Stderr, err, jsonOut)
 		return err.Code
@@ -80,7 +84,8 @@ func dispatch(ctx context.Context, o *Options, env Env) *Error {
 	case "":
 		return c.watch()
 	default:
-		return notImplemented(o.Command)
+		// Parse accepts only known commands.
+		panic("unhandled command " + o.Command)
 	}
 }
 
@@ -97,10 +102,6 @@ func style(o *Options, env Env) render.Style {
 		st.Width = env.Width()
 	}
 	return st
-}
-
-func notImplemented(what string) *Error {
-	return &Error{Code: ExitRuntime, Kind: KindNotImplemented, Msg: what + " is not implemented yet"}
 }
 
 // wantsJSON reports whether --json appears among the flags. It looks at the
