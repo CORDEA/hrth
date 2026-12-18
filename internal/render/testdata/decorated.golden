@@ -1,0 +1,18 @@
+19:20:08  codex
+          I'll implement the storage layer first.
+
+19:20:12  claude
+          Plan:
+            1. parse flags
+                  2. tabbed
+
+          Done.
+
+19:21:02  reviewer
+          This is a long line that should wrap at
+          the terminal width because it keeps
+          going and going past the edge.
+
+19:21:08  evil^[[31m
+          ^[]0;title^Ghi^Mthere
+
