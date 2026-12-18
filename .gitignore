@@ -1,0 +1,27 @@
+# Scratch
+*.tmp
+.tmp/
+
+# Build output
+/hrth
+/hrth.exe
+/bin/
+/dist/
+
+# Go test / coverage artifacts
+*.test
+*.out
+coverage.*
+*.prof
+
+# Local data dir used during manual testing (HRTH_DATA_DIR)
+/.hrth-data/
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
