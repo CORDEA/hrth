@@ -33,10 +33,16 @@ func Run(ctx context.Context, args []string, env Env) int {
 		err = dispatch(ctx, opts, env)
 	}
 	if err != nil {
+		jsonOut := wantsJSON(args)
 		if ctx.Err() != nil {
+			// Ctrl+C is the normal way to leave a watch session and the
+			// shell already shows it, so text mode prints nothing.
 			err = &Error{Code: ExitInterrupted, Kind: KindInterrupted, Msg: "interrupted"}
+			if !jsonOut {
+				return err.Code
+			}
 		}
-		writeError(env.Stderr, err, wantsJSON(args))
+		writeError(env.Stderr, err, jsonOut)
 		return err.Code
 	}
 	return ExitOK
@@ -72,7 +78,7 @@ func dispatch(ctx context.Context, o *Options, env Env) *Error {
 	case cmdInstructions:
 		return c.instructions()
 	case "":
-		return notImplemented("watch")
+		return c.watch()
 	default:
 		return notImplemented(o.Command)
 	}

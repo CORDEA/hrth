@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -208,5 +209,75 @@ func TestAgentConversation(t *testing.T) {
 	p = wait(claudeCursor)
 	if len(p.Messages) != 1 || p.Messages[0].Sender != "claude" || p.Messages[0].ID <= claudeCursor {
 		t.Fatalf("claude's second wait = %+v", p)
+	}
+}
+
+// TestWatchStream runs a read-only watch as its own process with stdout piped,
+// as an external tool would, and stops it with a real interrupt signal.
+func TestWatchStream(t *testing.T) {
+	data := filepath.Join(t.TempDir(), "data")
+	room := strings.TrimSpace(hrth(t, data, "", "create").stdout)
+	hrth(t, data, "", "--room", room, "--name", "codex", "send", "before")
+
+	cmd := exec.Command(binary, "--room", room, "--watch", "--read-only", "--json")
+	cmd.Env = append(os.Environ(), "HRTH_DATA_DIR="+data)
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer cmd.Process.Kill()
+
+	lines := make(chan string)
+	go func() {
+		sc := bufio.NewScanner(stdout)
+		for sc.Scan() {
+			lines <- sc.Text()
+		}
+		close(lines)
+	}()
+	next := func() map[string]any {
+		t.Helper()
+		select {
+		case l, ok := <-lines:
+			if !ok {
+				t.Fatalf("stream ended early; stderr %q", stderr.String())
+			}
+			var m map[string]any
+			if err := json.Unmarshal([]byte(l), &m); err != nil {
+				t.Fatalf("not JSON: %q", l)
+			}
+			return m
+		case <-time.After(5 * time.Second):
+			t.Fatal("no message within 5s")
+			return nil
+		}
+	}
+
+	if m := next(); m["content"] != "before" {
+		t.Fatalf("first line = %v", m)
+	}
+	hrth(t, data, "", "--room", room, "--name", "claude", "send", "after")
+	if m := next(); m["content"] != "after" || m["sender"] != "claude" {
+		t.Fatalf("second line = %v", m)
+	}
+
+	if runtime.GOOS == "windows" {
+		return // no portable way to send an interrupt
+	}
+	if err := cmd.Process.Signal(os.Interrupt); err != nil {
+		t.Fatal(err)
+	}
+	err = cmd.Wait()
+	if ee, ok := err.(*exec.ExitError); !ok || ee.ExitCode() != 130 {
+		t.Errorf("after interrupt: %v, want exit 130", err)
+	}
+	// JSON mode reports why the stream ended, for programs reading it.
+	if got := stderr.String(); got != `{"error":{"code":"interrupted","message":"interrupted"}}`+"\n" {
+		t.Errorf("stderr = %q", got)
 	}
 }
