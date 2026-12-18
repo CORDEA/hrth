@@ -1,21 +1,15 @@
 package cli
 
 import (
-	"bytes"
 	"encoding/json"
 	"strings"
 	"testing"
 )
 
+// run executes a command that must not touch the database.
 func run(args ...string) (code int, stdout, stderr string) {
-	var out, errOut bytes.Buffer
-	code = Run(args, Env{
-		Stdin:  strings.NewReader(""),
-		Stdout: &out,
-		Stderr: &errOut,
-		Getenv: func(string) string { return "" },
-	})
-	return code, out.String(), errOut.String()
+	h := harness{env: map[string]string{"HRTH_DATA_DIR": "/nonexistent/must-not-be-used"}}
+	return h.run(nil, args...)
 }
 
 func TestRunHelp(t *testing.T) {
@@ -97,7 +91,7 @@ func TestWantsJSON(t *testing.T) {
 }
 
 func TestRunNotImplemented(t *testing.T) {
-	code, _, errOut := run("create")
+	code, _, errOut := run("--room", "8f2a9c31d4e7", "wait", "--after", "0")
 	if code != ExitRuntime || !strings.Contains(errOut, "not implemented") {
 		t.Errorf("code=%d stderr=%q", code, errOut)
 	}

@@ -1,0 +1,152 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"testing"
+)
+
+var binary string
+
+// TestMain builds the real binary once so tests can run it as independent
+// processes sharing one data directory.
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "hrth-e2e")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	binary = filepath.Join(dir, "hrth")
+	if runtime.GOOS == "windows" {
+		binary += ".exe"
+	}
+	if out, err := exec.Command("go", "build", "-o", binary, ".").CombinedOutput(); err != nil {
+		fmt.Fprintf(os.Stderr, "build: %v\n%s", err, out)
+		os.Exit(1)
+	}
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
+}
+
+type result struct {
+	code           int
+	stdout, stderr string
+}
+
+func hrth(t *testing.T, dataDir, stdin string, args ...string) result {
+	t.Helper()
+	cmd := exec.Command(binary, args...)
+	cmd.Env = append(os.Environ(), "HRTH_DATA_DIR="+dataDir, "NO_COLOR=")
+	cmd.Stdin = strings.NewReader(stdin)
+	var out, errOut bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errOut
+	err := cmd.Run()
+	r := result{stdout: out.String(), stderr: errOut.String()}
+	if ee, ok := err.(*exec.ExitError); ok {
+		r.code = ee.ExitCode()
+	} else if err != nil {
+		t.Fatalf("run hrth: %v", err)
+	}
+	return r
+}
+
+func TestProcessesShareARoom(t *testing.T) {
+	data := filepath.Join(t.TempDir(), "data")
+
+	r := hrth(t, data, "", "create")
+	if r.code != 0 {
+		t.Fatalf("create: %+v", r)
+	}
+	room := strings.TrimSpace(r.stdout)
+
+	// Several agents send at the same time, each from its own process.
+	names := []string{"codex", "claude", "reviewer", "human"}
+	var wg sync.WaitGroup
+	for _, name := range names {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; i < 5; i++ {
+				if r := hrth(t, data, "", "--room", room, "--name", name, "send", fmt.Sprintf("%s %d", name, i)); r.code != 0 {
+					t.Errorf("send: %+v", r)
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	if r := hrth(t, data, "line 1\nline 2\n", "--room", room, "--name", "codex", "send", "--stdin"); r.code != 0 {
+		t.Fatalf("send --stdin: %+v", r)
+	}
+
+	r = hrth(t, data, "", "--room", room, "read", "--after", "0", "--json")
+	if r.code != 0 || r.stderr != "" {
+		t.Fatalf("read: %+v", r)
+	}
+	var page struct {
+		Messages []struct {
+			ID      int64  `json:"id"`
+			Sender  string `json:"sender"`
+			Content string `json:"content"`
+		} `json:"messages"`
+		NextCursor int64 `json:"next_cursor"`
+		HasMore    bool  `json:"has_more"`
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &page); err != nil {
+		t.Fatalf("read output is not JSON: %v\n%s", err, r.stdout)
+	}
+	if len(page.Messages) != 21 || page.HasMore {
+		t.Fatalf("got %d messages (has_more=%v), want 21", len(page.Messages), page.HasMore)
+	}
+	last := page.Messages[len(page.Messages)-1]
+	if last.Content != "line 1\nline 2" || page.NextCursor != last.ID {
+		t.Errorf("last message %+v, next_cursor %d", last, page.NextCursor)
+	}
+
+	// Plain output when stdout is not a terminal; no escape codes.
+	r = hrth(t, data, "", "--room", room, "read", "--limit", "1")
+	if r.stdout != "" && strings.Contains(r.stdout, "\x1b") {
+		t.Errorf("redirected read contains escape codes: %q", r.stdout)
+	}
+	if !strings.Contains(r.stdout, "] codex: line 1\n  line 2\n") {
+		t.Errorf("plain read = %q", r.stdout)
+	}
+
+	// History survives all processes ending: a new process deletes it.
+	if r := hrth(t, data, "", "delete", "--room", room); r.code != 2 {
+		t.Errorf("delete without --yes and no TTY: exit %d, want 2", r.code)
+	}
+	if r := hrth(t, data, "", "delete", "--room", room, "--yes"); r.code != 0 {
+		t.Errorf("delete --yes: %+v", r)
+	}
+	if r := hrth(t, data, "", "--room", room, "read"); r.code != 3 || r.stderr != "error: room not found: "+room+"\n" {
+		t.Errorf("read deleted room: %+v", r)
+	}
+}
+
+func TestExitCodes(t *testing.T) {
+	data := filepath.Join(t.TempDir(), "data")
+	tests := []struct {
+		args []string
+		code int
+	}{
+		{[]string{"--version"}, 0},
+		{[]string{"rooms"}, 0},
+		{[]string{"bogus"}, 2},
+		{[]string{"--room", "000000000000", "read"}, 3},
+		{[]string{"--room", "000000000000", "--name", "a", "send", "x"}, 3},
+		{[]string{"--room", "nothex", "read"}, 2},
+	}
+	for _, tt := range tests {
+		if r := hrth(t, data, "", tt.args...); r.code != tt.code {
+			t.Errorf("hrth %v: exit %d, want %d (stderr %q)", tt.args, r.code, tt.code, r.stderr)
+		}
+	}
+}

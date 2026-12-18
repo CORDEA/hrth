@@ -2,34 +2,47 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
+	"time"
+
+	"github.com/hrth-app/hrth/internal/render"
 )
 
 // Env holds the process environment so commands can be tested without a
-// real process.
+// real process or terminal.
 type Env struct {
 	Stdin  io.Reader
 	Stdout io.Writer
 	Stderr io.Writer
 	Getenv func(string) string
+
+	StdinTTY  bool
+	StdoutTTY bool
+	Width     func() int     // stdout terminal width; 0 when unknown
+	Loc       *time.Location // display time zone; nil means local time
 }
 
 // Run executes the command line args (without the program name) and returns
-// the process exit code.
-func Run(args []string, env Env) int {
+// the process exit code. Cancelling ctx (Ctrl+C) stops the command with
+// exit code 130.
+func Run(ctx context.Context, args []string, env Env) int {
 	opts, err := Parse(args)
 	if err == nil {
-		err = dispatch(opts, env)
+		err = dispatch(ctx, opts, env)
 	}
 	if err != nil {
+		if ctx.Err() != nil {
+			err = &Error{Code: ExitInterrupted, Kind: KindInterrupted, Msg: "interrupted"}
+		}
 		writeError(env.Stderr, err, wantsJSON(args))
 		return err.Code
 	}
 	return ExitOK
 }
 
-func dispatch(o *Options, env Env) *Error {
+func dispatch(ctx context.Context, o *Options, env Env) *Error {
 	if o.Help {
 		fmt.Fprint(env.Stdout, helpText(o.Command))
 		return nil
@@ -41,10 +54,39 @@ func dispatch(o *Options, env Env) *Error {
 	if err := Validate(o); err != nil {
 		return err
 	}
-	if o.Command == "" {
+
+	c := &command{ctx: ctx, o: o, env: env, style: style(o, env)}
+	switch o.Command {
+	case cmdCreate:
+		return c.create()
+	case cmdRooms:
+		return c.rooms()
+	case cmdDelete:
+		return c.delete()
+	case cmdSend:
+		return c.send()
+	case cmdRead:
+		return c.read()
+	case "":
 		return notImplemented("watch")
+	default:
+		return notImplemented(o.Command)
 	}
-	return notImplemented(o.Command)
+}
+
+func style(o *Options, env Env) render.Style {
+	format, color := render.Resolve(render.ModeInput{
+		JSON:      o.JSON,
+		Plain:     o.Plain,
+		Color:     o.Color,
+		StdoutTTY: env.StdoutTTY,
+		NoColor:   env.Getenv("NO_COLOR") != "",
+	})
+	st := render.Style{Format: format, Color: color, Loc: env.Loc}
+	if format == render.Decorated && env.Width != nil {
+		st.Width = env.Width()
+	}
+	return st
 }
 
 func notImplemented(what string) *Error {
