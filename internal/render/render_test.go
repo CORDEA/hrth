@@ -223,3 +223,41 @@ func TestWriteRooms(t *testing.T) {
 		t.Errorf("WriteRooms(nil) wrote %q, %v", b.String(), err)
 	}
 }
+
+func TestBannerGolden(t *testing.T) {
+	info := SessionInfo{Room: "8f2a9c31d4e7", Name: "human", Mode: "interactive"}
+	var b bytes.Buffer
+	WriteBanner(&b, Style{Format: Decorated, Width: 80}, info)
+	golden(t, "banner", b.String())
+
+	b.Reset()
+	WriteBanner(&b, Style{Format: Decorated, Color: true, Width: 80}, info)
+	golden(t, "banner-color", b.String())
+
+	b.Reset()
+	WriteBanner(&b, Style{Format: Decorated, Width: 24}, SessionInfo{Room: "8f2a9c31d4e7", Mode: "read-only"})
+	for i, l := range strings.Split(b.String(), "\n") {
+		if n := utf8.RuneCountInString(l); n > 24 {
+			t.Errorf("banner line %d is %d columns at width 24: %q", i+1, n, l)
+		}
+	}
+
+	b.Reset()
+	WriteBanner(&b, Style{Format: Decorated, Width: 22}, SessionInfo{Room: "8f2a9c31d4e7", Mode: "read-only"})
+	golden(t, "banner-narrow", b.String())
+	for i, l := range strings.Split(b.String(), "\n") {
+		if n := utf8.RuneCountInString(l); n > 22 {
+			t.Errorf("narrow banner line %d is %d columns: %q", i+1, n, l)
+		}
+	}
+}
+
+func TestBannerIsPrintableASCII(t *testing.T) {
+	var b bytes.Buffer
+	WriteBanner(&b, Style{Format: Decorated, Width: 80}, SessionInfo{Room: "8f2a9c31d4e7", Mode: "read-only"})
+	for i, r := range b.String() {
+		if r != '\n' && (r < 0x20 || r > 0x7e) {
+			t.Fatalf("non-printable or non-ASCII %U at byte %d", r, i)
+		}
+	}
+}
