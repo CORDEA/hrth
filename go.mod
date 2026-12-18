@@ -1,3 +1,3 @@
 module github.com/hrth-app/hrth
 
-go 1.23.12
+go 1.26.0
