@@ -22,15 +22,21 @@ type command struct {
 }
 
 func (c *command) openStore() (*store.Store, *Error) {
-	dir, err := store.DataDir(c.env.Getenv)
-	if err != nil {
-		return nil, &Error{Code: ExitRuntime, Kind: KindRuntime, Msg: err.Error()}
-	}
-	s, err := store.Open(c.ctx, dir)
+	s, err := c.openStoreCtx(c.ctx)
 	if err != nil {
 		return nil, c.storeError(err)
 	}
 	return s, nil
+}
+
+// openStoreCtx opens the database under ctx and returns the raw error, for
+// callers that treat a deadline specially.
+func (c *command) openStoreCtx(ctx context.Context) (*store.Store, error) {
+	dir, err := store.DataDir(c.env.Getenv)
+	if err != nil {
+		return nil, err
+	}
+	return store.Open(ctx, dir)
 }
 
 // storeError maps storage errors to exit codes and user-facing messages.

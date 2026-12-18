@@ -67,6 +67,10 @@ func dispatch(ctx context.Context, o *Options, env Env) *Error {
 		return c.send()
 	case cmdRead:
 		return c.read()
+	case cmdWait:
+		return c.wait()
+	case cmdInstructions:
+		return c.instructions()
 	case "":
 		return notImplemented("watch")
 	default:

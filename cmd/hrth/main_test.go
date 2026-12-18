@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 var binary string
@@ -148,5 +149,64 @@ func TestExitCodes(t *testing.T) {
 		if r := hrth(t, data, "", tt.args...); r.code != tt.code {
 			t.Errorf("hrth %v: exit %d, want %d (stderr %q)", tt.args, r.code, tt.code, r.stderr)
 		}
+	}
+}
+
+// TestAgentConversation runs the agent loop from the instructions with two
+// independent processes: each waits on its cursor and replies to the other.
+func TestAgentConversation(t *testing.T) {
+	data := filepath.Join(t.TempDir(), "data")
+	room := strings.TrimSpace(hrth(t, data, "", "create").stdout)
+
+	if r := hrth(t, data, "", "instructions", "--room", room, "--name", "codex"); r.code != 0 || !strings.Contains(r.stdout, room) {
+		t.Fatalf("instructions: %+v", r)
+	}
+
+	type page struct {
+		Messages []struct {
+			ID      int64  `json:"id"`
+			Sender  string `json:"sender"`
+			Content string `json:"content"`
+		} `json:"messages"`
+		NextCursor int64 `json:"next_cursor"`
+		TimedOut   bool  `json:"timed_out"`
+	}
+	wait := func(cursor int64) page {
+		r := hrth(t, data, "", "--room", room, "wait", "--after", fmt.Sprint(cursor), "--timeout", "10", "--json")
+		var p page
+		if r.code != 0 || json.Unmarshal([]byte(r.stdout), &p) != nil {
+			t.Fatalf("wait: %+v", r)
+		}
+		return p
+	}
+
+	// claude starts waiting before codex says anything.
+	got := make(chan page, 1)
+	go func() { got <- wait(0) }()
+	time.Sleep(300 * time.Millisecond)
+	if r := hrth(t, data, "", "--room", room, "--name", "codex", "send", "The implementation is ready for review."); r.code != 0 {
+		t.Fatalf("send: %+v", r)
+	}
+	p := <-got
+	if p.TimedOut || len(p.Messages) != 1 || p.Messages[0].Sender != "codex" {
+		t.Fatalf("claude's wait = %+v", p)
+	}
+	claudeCursor := p.NextCursor
+
+	// codex waits after its own message; claude replies.
+	codexCursor := p.Messages[0].ID
+	go func() { got <- wait(codexCursor) }()
+	time.Sleep(300 * time.Millisecond)
+	hrth(t, data, "", "--room", room, "--name", "claude", "send", "I'll review the implementation.")
+	p = <-got
+	if len(p.Messages) != 1 || p.Messages[0].Sender != "claude" {
+		t.Fatalf("codex's wait = %+v", p)
+	}
+
+	// claude's next wait sees its own reply (to be skipped by sender) and
+	// nothing it has already processed.
+	p = wait(claudeCursor)
+	if len(p.Messages) != 1 || p.Messages[0].Sender != "claude" || p.Messages[0].ID <= claudeCursor {
+		t.Fatalf("claude's second wait = %+v", p)
 	}
 }
