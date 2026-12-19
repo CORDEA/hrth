@@ -1,4 +1,4 @@
-module github.com/hrth-app/hrth
+module github.com/CORDEA/hrth
 
 go 1.26.0
 

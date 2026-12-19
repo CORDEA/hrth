@@ -14,9 +14,9 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/hrth-app/hrth/internal/chat"
-	"github.com/hrth-app/hrth/internal/render"
-	"github.com/hrth-app/hrth/internal/store"
+	"github.com/CORDEA/hrth/internal/chat"
+	"github.com/CORDEA/hrth/internal/render"
+	"github.com/CORDEA/hrth/internal/store"
 )
 
 const keyCtrlC = 3

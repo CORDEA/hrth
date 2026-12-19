@@ -6,7 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/hrth-app/hrth/internal/store"
+	"github.com/CORDEA/hrth/internal/store"
 )
 
 // contentIndent is where message content starts in decorated output: after

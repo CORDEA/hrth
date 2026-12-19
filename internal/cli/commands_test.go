@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hrth-app/hrth/internal/chat"
+	"github.com/CORDEA/hrth/internal/chat"
 )
 
 // harness runs commands in-process against an isolated data directory.

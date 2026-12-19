@@ -3,8 +3,8 @@ package cli
 import (
 	"bufio"
 
-	"github.com/hrth-app/hrth/internal/instructions"
-	"github.com/hrth-app/hrth/internal/store"
+	"github.com/CORDEA/hrth/internal/instructions"
+	"github.com/CORDEA/hrth/internal/store"
 )
 
 // instructions prints participation instructions for an agent. It only reads

@@ -18,7 +18,7 @@ import (
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
 
-	"github.com/hrth-app/hrth/internal/chat"
+	"github.com/CORDEA/hrth/internal/chat"
 )
 
 // DBFileName is the database file inside the data directory.

@@ -10,7 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/hrth-app/hrth/internal/store"
+	"github.com/CORDEA/hrth/internal/store"
 )
 
 var update = flag.Bool("update", false, "rewrite golden files")

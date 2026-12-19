@@ -5,7 +5,7 @@ import (
 	"io"
 	"text/tabwriter"
 
-	"github.com/hrth-app/hrth/internal/store"
+	"github.com/CORDEA/hrth/internal/store"
 )
 
 // WriteRooms writes the room list as a table. Nothing is written when there

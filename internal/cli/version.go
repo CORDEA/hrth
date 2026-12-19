@@ -3,7 +3,7 @@ package cli
 import "runtime/debug"
 
 // version is set at build time with
-// -ldflags "-X github.com/hrth-app/hrth/internal/cli.version=v0.1.0".
+// -ldflags "-X github.com/CORDEA/hrth/internal/cli.version=v0.1.0".
 var version = "dev"
 
 // Version returns the build version. Builds made with "go install

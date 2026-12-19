@@ -7,7 +7,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/hrth-app/hrth/internal/render"
+	"github.com/CORDEA/hrth/internal/render"
 )
 
 // Env holds the process environment so commands can be tested without a

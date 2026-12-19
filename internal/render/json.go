@@ -5,7 +5,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/hrth-app/hrth/internal/store"
+	"github.com/CORDEA/hrth/internal/store"
 )
 
 // JSON response shapes. Field names are part of the public interface.

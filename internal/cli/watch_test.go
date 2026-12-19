@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hrth-app/hrth/internal/store"
+	"github.com/CORDEA/hrth/internal/store"
 )
 
 // syncBuffer is a bytes.Buffer safe for one writer and concurrent readers.

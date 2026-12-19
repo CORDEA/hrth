@@ -10,9 +10,9 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/hrth-app/hrth/internal/chat"
-	"github.com/hrth-app/hrth/internal/render"
-	"github.com/hrth-app/hrth/internal/store"
+	"github.com/CORDEA/hrth/internal/chat"
+	"github.com/CORDEA/hrth/internal/render"
+	"github.com/CORDEA/hrth/internal/store"
 )
 
 // command carries what every command needs.

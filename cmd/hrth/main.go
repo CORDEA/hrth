@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/hrth-app/hrth/internal/cli"
+	"github.com/CORDEA/hrth/internal/cli"
 )
 
 func main() {

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/hrth-app/hrth/internal/render"
-	"github.com/hrth-app/hrth/internal/store"
+	"github.com/CORDEA/hrth/internal/render"
+	"github.com/CORDEA/hrth/internal/store"
 )
 
 // watchHistory is how many recent messages a watch session shows on entry.

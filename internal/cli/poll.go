@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/hrth-app/hrth/internal/store"
+	"github.com/CORDEA/hrth/internal/store"
 )
 
 // pollInterval is how often the database is checked for new messages. There
