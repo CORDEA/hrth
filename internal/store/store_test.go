@@ -105,7 +105,11 @@ func TestOpenKeepsExistingDirectoryMode(t *testing.T) {
 }
 
 func TestOpenUnusualPath(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "a dir?with#odd%chars")
+	name := "a dir?with#odd%chars"
+	if runtime.GOOS == "windows" {
+		name = "a dir#with%odd chars" // '?' is not allowed in Windows file names
+	}
+	dir := filepath.Join(t.TempDir(), name)
 	s, err := Open(context.Background(), dir)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
