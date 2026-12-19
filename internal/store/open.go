@@ -114,26 +114,21 @@ func dsn(path string) string {
 	return u.String()
 }
 
+// init enables WAL mode and brings the schema up to date. When many
+// processes open a fresh database together, SQLite can report SQLITE_BUSY
+// during this setup without waiting on the busy handler: changing the journal
+// mode never waits, and on Windows the first reads of a database that another
+// process is switching to WAL can fail the same way. Every step is safe to
+// repeat (a failed migration rolls back), so the whole sequence is retried
+// until busyTimeout has passed.
 func (s *Store) init(ctx context.Context) error {
-	if err := s.enableWAL(ctx); err != nil {
-		return err
-	}
-	return wrap(migrate(ctx, s.db))
-}
-
-// enableWAL switches the database to WAL mode. The setting is stored in the
-// database, so only the first process does real work. Changing the journal
-// mode can fail with SQLITE_BUSY without waiting on the busy handler, so it
-// is retried here.
-func (s *Store) enableWAL(ctx context.Context) error {
 	deadline := time.Now().Add(busyTimeout)
 	for {
-		var mode string
-		err := s.db.QueryRowContext(ctx, "PRAGMA journal_mode=WAL").Scan(&mode)
+		err := s.enableWAL(ctx)
 		if err == nil {
-			if !strings.EqualFold(mode, "wal") {
-				return fmt.Errorf("database does not support WAL mode (journal mode is %q); use a local filesystem", mode)
-			}
+			err = migrate(ctx, s.db)
+		}
+		if err == nil {
 			return nil
 		}
 		if !isBusy(err) || time.Now().After(deadline) {
@@ -145,6 +140,19 @@ func (s *Store) enableWAL(ctx context.Context) error {
 		case <-time.After(20 * time.Millisecond):
 		}
 	}
+}
+
+// enableWAL switches the database to WAL mode. The setting is stored in the
+// database, so only the first process does real work.
+func (s *Store) enableWAL(ctx context.Context) error {
+	var mode string
+	if err := s.db.QueryRowContext(ctx, "PRAGMA journal_mode=WAL").Scan(&mode); err != nil {
+		return err
+	}
+	if !strings.EqualFold(mode, "wal") {
+		return fmt.Errorf("database does not support WAL mode (journal mode is %q); use a local filesystem", mode)
+	}
+	return nil
 }
 
 func isBusy(err error) bool {
