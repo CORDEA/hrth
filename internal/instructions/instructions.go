@@ -12,7 +12,9 @@ import (
 //go:embed template.md
 var source string
 
-var tmpl = template.Must(template.New("instructions").Parse(source))
+// The output is LF-only on every platform, even when the source file was
+// checked out with CRLF line endings.
+var tmpl = template.Must(template.New("instructions").Parse(strings.ReplaceAll(source, "\r\n", "\n")))
 
 // Params fills the template. Room and Name must already be validated.
 type Params struct {

@@ -1,0 +1,4 @@
+# Check out text files with LF everywhere. Golden test files and the embedded
+# instructions template are compared and printed byte for byte, so a CRLF
+# checkout (the Git default on Windows) would change hrth's output.
+* text=auto eol=lf
